@@ -7,5 +7,7 @@
 /dataSources/
 /dataSources.local.xml
 /.idea/
-/CMakeLists.txt
-/main.exe
+# Build output
+cmake-build-*/
+build/
+*.exe
