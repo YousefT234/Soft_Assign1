@@ -15,6 +15,10 @@ target_include_directories(ga INTERFACE ${CMAKE_SOURCE_DIR}/ga)
 add_library(nn INTERFACE)
 target_include_directories(nn INTERFACE ${CMAKE_SOURCE_DIR}/nn)
 
+add_library(hybrid_lib INTERFACE)
+target_include_directories(hybrid_lib INTERFACE ${CMAKE_SOURCE_DIR}/hybrid)
+target_link_libraries(hybrid_lib INTERFACE nn ga)
+
 # Programs ---------------------------------------------------------------
 # Assignment 1, Part 2: CVRP solver built on the GA toolbox
 add_executable(cvrp assignment1/main.cpp)
@@ -22,8 +26,11 @@ target_link_libraries(cvrp PRIVATE ga)
 
 # Project: hybrid neuro-genetic system
 add_executable(hybrid apps/hybrid_main.cpp)
-target_link_libraries(hybrid PRIVATE nn ga)
+target_link_libraries(hybrid PRIVATE nn ga hybrid_lib)
 
 # Tests: one target per member -------------------------------------------
 add_executable(test_member1 tests/test_member1.cpp)
 target_link_libraries(test_member1 PRIVATE nn)
+
+add_executable(test_member4 tests/test_member4.cpp)
+target_link_libraries(test_member4 PRIVATE nn ga hybrid_lib)
