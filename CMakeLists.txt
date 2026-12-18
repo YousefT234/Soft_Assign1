@@ -13,7 +13,11 @@ add_library(ga INTERFACE)
 target_include_directories(ga INTERFACE ${CMAKE_SOURCE_DIR}/ga)
 
 add_library(nn INTERFACE)
-target_include_directories(nn INTERFACE ${CMAKE_SOURCE_DIR}/nn)
+target_include_directories(nn INTERFACE ${CMAKE_SOURCE_DIR}/nn ${CMAKE_SOURCE_DIR}/data)
+
+add_library(data INTERFACE)
+target_include_directories(data INTERFACE ${CMAKE_SOURCE_DIR}/data)
+target_link_libraries(data INTERFACE nn)
 
 add_library(hybrid_lib INTERFACE)
 target_include_directories(hybrid_lib INTERFACE ${CMAKE_SOURCE_DIR}/hybrid)
@@ -31,6 +35,9 @@ target_link_libraries(hybrid PRIVATE nn ga hybrid_lib)
 # Tests: one target per member -------------------------------------------
 add_executable(test_member1 tests/test_member1.cpp)
 target_link_libraries(test_member1 PRIVATE nn)
+
+add_executable(test_member3 tests/test_member3.cpp)
+target_link_libraries(test_member3 PRIVATE nn data)
 
 add_executable(test_member4 tests/test_member4.cpp)
 target_link_libraries(test_member4 PRIVATE nn ga hybrid_lib)

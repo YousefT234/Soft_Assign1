@@ -3,6 +3,8 @@
 #include "Matrix.h"
 #include "NetworkConfig.h"
 #include "DenseLayer.h"
+#include "ModelIO.h"
+#include "Metrics.h"
 using namespace std;
 
 // The network.  (Members 1 + 2, with methods for Member 3)
@@ -58,19 +60,38 @@ public:
 
     // ---------- Member 3 ----------
     Matrix predict(const Matrix& X) {
-        (void)X;
-        throw logic_error("NeuralNetwork::predict is Member 3's part");
+        if (X.rows == 0)
+            throw invalid_argument("NeuralNetwork::predict: X must have at least 1 sample");
+        return forward(X);
     }
+
+    vector<int> predict_classes(const Matrix& X) {
+        return Metrics::to_class_indices(predict(X));
+    }
+
     map<string, double> evaluate(const Matrix& X, const Matrix& y) {
-        (void)X; (void)y;
-        throw logic_error("NeuralNetwork::evaluate is Member 3's part");
+        if (X.rows == 0)
+            throw invalid_argument("NeuralNetwork::evaluate: X must have at least 1 sample");
+        Matrix y_pred = predict(X);
+        return Metrics::evaluate(y, y_pred, config.loss, config.activations.back());
     }
+
     void save(const string& path) const {
-        (void)path;
-        throw logic_error("NeuralNetwork::save is Member 3's part");
+        ModelIO::save(path, config, layers);
     }
+
     static NeuralNetwork load(const string& path) {
-        (void)path;
-        throw logic_error("NeuralNetwork::load is Member 3's part");
+        NetworkConfig cfg;
+        vector<pair<Matrix, Matrix>> params;
+        ModelIO::load(path, cfg, params);
+
+        NeuralNetwork net(cfg);
+        if (params.size() != net.layers.size())
+            throw runtime_error("NeuralNetwork::load: layer count mismatch");
+        for (size_t i = 0; i < net.layers.size(); ++i) {
+            net.layers[i].W = move(params[i].first);
+            net.layers[i].b = move(params[i].second);
+        }
+        return net;
     }
 };
