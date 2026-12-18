@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Soft Computing Project Report</title>
+<style>
+  body { font-family: Arial, sans-serif; color: #222; line-height: 1.55; max-width: 820px; margin: 40px auto; padding: 0 24px; }
+  .cover { text-align: center; padding: 80px 20px 60px; page-break-after: always; }
+  .cover h3 { margin: 4px 0; font-weight: normal; color: #444; }
+  .cover h1 { margin: 40px 0 12px; font-size: 28px; color: #111; }
+  .cover .lab { font-size: 16px; margin: 16px 0 36px; font-weight: bold; }
+  table { border-collapse: collapse; width: 100%; margin: 14px 0 20px; }
+  .cover table { width: 70%; margin: 0 auto; }
+  th, td { border: 1px solid #bbb; padding: 8px 12px; text-align: left; }
+  th { background-color: #f0f3f7; }
+  h2 { margin-top: 28px; border-bottom: 1px solid #ddd; padding-bottom: 4px; color: #1a3b5d; break-after: avoid; page-break-after: avoid; }
+  h3 { margin-top: 18px; color: #2c5282; break-after: avoid; page-break-after: avoid; }
+  tr, figure { break-inside: avoid; page-break-inside: avoid; }
+  .prompt-table { font-size: 12.5px; }
+  .prompt-table td, .prompt-table th { padding: 6px 8px; }
+  pre { background: #f6f8fa; padding: 14px; border: 1px solid #ddd; overflow-x: auto; font-size: 13px; }
+  code { background: #f3f4f6; padding: 1px 4px; border-radius: 3px; font-size: 92%; }
+  .placeholder { background: #fffbeb; border: 1px dashed #d97706; padding: 12px; margin: 12px 0; color: #78350f; }
+  .diagram-wrap { text-align: center; margin: 18px 0 22px; }
+  .diagram-wrap svg { max-width: 100%; height: auto; border: 1px solid #e2e8f0; border-radius: 8px; background: #fafcff; }
+  figure { margin: 18px 0 24px; text-align: center; }
+  figure img { max-width: 100%; height: auto; border: 1px solid #cbd5e1; border-radius: 6px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
+  figcaption { font-size: 13px; color: #475569; margin-top: 6px; }
+  .page-break { page-break-before: always; }
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <h3>Cairo University</h3>
+  <h3>Faculty of Computing and Artificial Intelligence</h3>
+  <h3>Department of Computer Science</h3>
+  <h3>Soft Computing (CS464) – Fall 2026</h3>
+
+  <h1>Hybrid Neuro-Genetic System for<br>Fetal Health Classification</h1>
+  <p class="lab">TA: Eng. Sarah Elnady &nbsp;|&nbsp; Lab: S5,6</p>
+
+  <table>
+    <thead>
+      <tr><th>Student Name</th><th>Student ID</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Kerolos Nakhnokh</td><td>20231233</td></tr>
+      <tr><td>Yousef Tamer</td><td>20230582</td></tr>
+      <tr><td>Hossam Zeid</td><td>20230589</td></tr>
+      <tr><td>Yousef Osama</td><td>20230591</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<h2>1. Problem and Application</h2>
+<p>Cardiotocography (CTG) is a common medical test used during pregnancy to check the fetal heart rate and uterine contractions. Doctors use CTG readings to tell whether a fetus is healthy or at risk. Because reading CTG signals by hand takes time and can vary from one person to another, an automated classifier can help flag risky cases early.</p>
+<p>In this project, we built a hybrid soft computing system in C++17 (from scratch, with no external ML libraries) to classify CTG records into three classes:</p>
+<ul>
+  <li><strong>Class 1 – Normal</strong></li>
+  <li><strong>Class 2 – Suspect</strong></li>
+  <li><strong>Class 3 – Pathological</strong></li>
+</ul>
+<p>A big challenge in this problem is <strong>class imbalance</strong>: most records are Normal, while Suspect and Pathological cases are much rarer. A plain neural network with hand-guessed settings often gets decent overall accuracy just by guessing Normal most of the time, while missing many Suspect and Pathological cases. That makes this a good problem to show how a Genetic Algorithm (GA) can improve a Neural Network (NN).</p>
+
+<h2>2. Dataset and Preprocessing</h2>
+<p>We used the <strong>Fetal Health CTG dataset</strong> (<code>data/datasets/fetal_health.csv</code>), which comes from UCI / Kaggle.</p>
+<table>
+  <thead><tr><th>Property</th><th>Value</th></tr></thead>
+  <tbody>
+    <tr><td>Raw rows</td><td>2,126</td></tr>
+    <tr><td>Duplicate rows removed</td><td>13</td></tr>
+    <tr><td>Final valid rows</td><td>2,113</td></tr>
+    <tr><td>Input features</td><td>21 numeric features (heart rate, accelerations, uterine contractions, decelerations, histogram stats, etc.)</td></tr>
+    <tr><td>Target classes</td><td>3 (<code>1.0</code> Normal: 1,646 [77.9%], <code>2.0</code> Suspect: 292 [13.8%], <code>3.0</code> Pathological: 175 [8.3%])</td></tr>
+  </tbody>
+</table>
+
+<h3>Preprocessing Steps (<code>data/Dataset.h</code>)</h3>
+<ol>
+  <li><strong>Cleaning and deduplication:</strong> We check for missing or non-numeric values and drop the 13 exact duplicate rows before splitting. Dropping duplicates stops the same record from showing up in both training and testing.</li>
+  <li><strong>One-hot encoding:</strong> The 3 class labels (<code>1.0</code>, <code>2.0</code>, <code>3.0</code>) are mapped to one-hot vectors of length 3 so they match the softmax output layer.</li>
+  <li><strong>Stratified 70 / 15 / 15 split:</strong> Because the dataset is imbalanced, we use a stratified split so every split keeps the same class ratios:
+    <ul>
+      <li><strong>Train:</strong> 1,479 samples (1,152 Normal, 204 Suspect, 123 Pathological)</li>
+      <li><strong>Validation:</strong> 317 samples (247 Normal, 44 Suspect, 26 Pathological)</li>
+      <li><strong>Test:</strong> 317 samples (247 Normal, 44 Suspect, 26 Pathological)</li>
+    </ul>
+  </li>
+  <li><strong>Z-score scaling without data leakage:</strong> <code>TabularScaler</code> computes each feature's mean and standard deviation on <code>X_train</code> only, then scales <code>X_train</code>, <code>X_val</code>, and <code>X_test</code> using those same values.</li>
+</ol>
+
+<h2>3. Why We Chose These Techniques</h2>
+<h3>Neural Network (Part 1)</h3>
+<p>A feed-forward neural network (FFNN) works well for tabular medical data because the link between the 21 CTG features and fetal health is non-linear. Building it from scratch in C++ with clean classes (<code>Matrix</code>, <code>IActivation</code>, <code>DenseLayer</code>, <code>ILoss</code>, <code>NeuralNetwork</code>, <code>ModelIO</code>) lets us control the architecture, activations, weight initialization, training loop, and JSON saving/loading directly.</p>
+
+<h3>Genetic Algorithm (Assignment 1 Toolbox)</h3>
+<p>Picking NN settings by hand (number of hidden layers, neurons per layer, activation functions, learning rate, batch size, epochs, and weight initialization) is slow and mostly guesswork. These choices mix discrete and continuous values, so we cannot tune them with gradient descent. A Genetic Algorithm searches this space automatically by testing candidate networks and evolving better ones across generations. We reused our GA toolbox from Assignment 1 (<code>ga/</code>) without rewriting the GA engine.</p>
+
+<h3>Integration Strategy: Auxiliary</h3>
+<p>We used an <strong>Auxiliary</strong> integration strategy: the GA supports and optimizes the Neural Network. Instead of running as two separate stages on raw data (Sequential), the GA tunes the NN's architecture and hyperparameters using validation performance, and then the best NN is trained and tested on the unseen test set.</p>
+<p>We chose <strong>validation Macro-F1</strong> as the GA fitness score instead of raw accuracy. On an imbalanced dataset, Macro-F1 treats all three classes equally, so the GA is rewarded for finding networks that catch Suspect and Pathological cases, not just Normal ones.</p>
+
+<div class="page-break"></div>
+<h2>4. System Architecture</h2>
+<h3>Input-to-Output Flow</h3>
+<figure>
+  <img src="img.png" alt="Hybrid Neuro-Genetic System Architecture" style="max-height: 680px;">
+  <figcaption>System architecture showing the data pipeline, Auxiliary GA loop, and final test evaluation.</figcaption>
+</figure>
+
+<h3>Main Modules</h3>
+<ul>
+  <li><code>nn/</code>: <code>Matrix.h</code>, <code>Activations.h</code> (ReLU, Sigmoid, Tanh, Linear, Softmax), <code>NetworkConfig.h</code>, <code>DenseLayer.h</code>, <code>Loss.h</code> (MSE, Cross-Entropy), <code>NeuralNetwork.h</code> (<code>forward</code>, <code>backward</code>, <code>fit</code>, <code>predict</code>, <code>evaluate</code>, <code>save</code>, <code>load</code>), <code>ModelIO.h</code> (JSON serializer/parser).</li>
+  <li><code>ga/</code>: Assignment 1 GA toolbox (<code>GeneticAlgorithm&lt;T&gt;</code>, <code>TournamentSelection</code>, <code>MultiPointCrossover</code>, <code>UniformFPMutation</code>, <code>ElitistGenerationalReplacement</code>).</li>
+  <li><code>data/</code>: <code>Dataset.h</code> (CSV loader, stratified split, scaler) and <code>Metrics.h</code> (Accuracy, Macro-F1, Weighted-F1, Confusion Matrix, Cross-Entropy, MSE/RMSE/MAE/R2).</li>
+  <li><code>hybrid/</code>: <code>SearchSpace.h</code> and <code>NeuroGeneticTuner.h</code>.</li>
+  <li><code>main/hybrid_main.cpp</code>: Runs the full baseline vs. GA-tuned experiment.</li>
+</ul>
+
+<h3>GA Chromosome Encoding (<code>hybrid/SearchSpace.h</code>)</h3>
+<p>Every gene is a floating-point number in <code>[0.0, 1.0]</code>. Keeping all genes in <code>[0.0, 1.0]</code> lets us reuse <code>MultiPointCrossover&lt;double&gt;</code> and <code>UniformFPMutation&lt;double&gt;(0.0, 1.0)</code> directly from Assignment 1.</p>
+<table>
+  <thead><tr><th>Gene Index</th><th>Parameter</th><th>Search Range / Choices</th></tr></thead>
+  <tbody>
+    <tr><td><code>0</code></td><td>Number of hidden layers</td><td><code>1</code> to <code>2</code></td></tr>
+    <tr><td><code>1</code></td><td>Learning rate</td><td><code>0.001</code> to <code>0.2</code> (log10 scale)</td></tr>
+    <tr><td><code>2</code></td><td>Batch size</td><td><code>{16, 32, 64}</code></td></tr>
+    <tr><td><code>3</code></td><td>Epochs</td><td><code>20</code> to <code>60</code></td></tr>
+    <tr><td><code>4</code></td><td>Weight initialization</td><td><code>{"auto", "he", "xavier"}</code></td></tr>
+    <tr><td><code>5 + 2*h</code></td><td>Neurons in hidden layer <code>h</code></td><td><code>8</code> to <code>48</code></td></tr>
+    <tr><td><code>5 + 2*h + 1</code></td><td>Activation of hidden layer <code>h</code></td><td><code>{"relu", "tanh", "sigmoid"}</code></td></tr>
+  </tbody>
+</table>
+<p>Two practical details in <code>NeuroGeneticTuner</code>:</p>
+<ul>
+  <li><strong>Fitness caching:</strong> Decoded configs are cached so identical networks from elitism or cloning are not trained twice.</li>
+  <li><strong>Divergence guard:</strong> If a candidate's learning rate causes <code>inf</code>/<code>NaN</code> loss, <code>fit()</code> stops early (<code>net.diverged = true</code>) and the tuner assigns a worst-case score so the GA keeps running safely.</li>
+</ul>
+
+<h2>5. Experiments and Results</h2>
+<h3>Setup</h3>
+<ul>
+  <li><strong>Baseline NN:</strong> <code>21 -&gt; 16 (sigmoid) -&gt; 3 (softmax)</code>, <code>xavier</code> init, <code>lr = 0.01</code>, <code>batch_size = 32</code>, <code>epochs = 40</code>, <code>cross_entropy</code> loss (403 parameters).</li>
+  <li><strong>GA Settings:</strong> <code>pop_size = 10</code>, <code>max_generations = 6</code>, <code>crossover_rate = 0.8</code>, <code>mutation_rate = 0.2</code>, <code>elitism_count = 2</code>, <code>TournamentSelection(3)</code>, <code>MultiPointCrossover(2)</code>, <code>UniformFPMutation(0, 1)</code>, maximizing validation <code>macro_f1</code>.</li>
+</ul>
+
+<h3>Best Network Found by the GA</h3>
+<ul>
+  <li><strong>Architecture:</strong> <code>21 -&gt; 17 (tanh) -&gt; 46 (relu) -&gt; 3 (softmax)</code> (1,343 parameters)</li>
+  <li><strong>Hyperparameters:</strong> <code>lr = 0.058047</code>, <code>epochs = 57</code>, <code>batch_size = 16</code>, <code>init = xavier</code>, <code>loss = cross_entropy</code></li>
+  <li><strong>Search stats:</strong> 61 unique evaluations, 9 cache hits; Validation Macro-F1 rose from <code>0.9153</code> (Gen 1) to <code>0.9261</code> (Gen 6).</li>
+</ul>
+
+<h3>Baseline vs. GA-Tuned Comparison</h3>
+<table>
+  <thead>
+    <tr><th>Model &amp; Split</th><th>Accuracy</th><th>Macro-F1</th><th>Weighted-F1</th><th>Cross-Entropy Loss</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Baseline (Validation)</td><td>86.12%</td><td>63.53%</td><td>83.47%</td><td>0.3552</td></tr>
+    <tr><td><strong>GA-Tuned (Validation)</strong></td><td><strong>94.95%</strong></td><td><strong>92.61%</strong></td><td><strong>95.06%</strong></td><td><strong>0.1301</strong></td></tr>
+    <tr><td>Baseline (Test)</td><td>82.33%</td><td>48.31%</td><td>78.07%</td><td>0.4253</td></tr>
+    <tr><td><strong>GA-Tuned (Test)</strong></td><td><strong>89.59%</strong></td><td><strong>81.33%</strong></td><td><strong>89.80%</strong></td><td><strong>0.2946</strong></td></tr>
+  </tbody>
+</table>
+<p>On the unseen test set, the GA-tuned model improved <strong>Accuracy by +7.26%</strong> and <strong>Macro-F1 by +33.01%</strong>, while cutting cross-entropy loss from <code>0.4253</code> down to <code>0.2946</code>.</p>
+
+<h3>GA-Tuned Test Confusion Matrix</h3>
+<table>
+  <thead>
+    <tr><th>Actual \ Predicted</th><th>Normal</th><th>Suspect</th><th>Pathological</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Normal (247)</strong></td><td>231</td><td>14</td><td>2</td></tr>
+    <tr><td><strong>Suspect (44)</strong></td><td>9</td><td>35</td><td>0</td></tr>
+    <tr><td><strong>Pathological (26)</strong></td><td>3</td><td>5</td><td>18</td></tr>
+  </tbody>
+</table>
+<p>The baseline struggled badly on minority classes (Test Macro-F1 = 48.31%), whereas the GA-tuned network correctly identified 35/44 Suspect cases and 18/26 Pathological cases while keeping 231/247 Normal cases right.</p>
+
+<h3>Model Saving and Loading Check</h3>
+<p>The winning model was saved to <code>best_fetal_health_model.json</code> with 17-digit precision and loaded back using <code>NeuralNetwork::load()</code>. The reloaded model produced the exact same Test Macro-F1 (<code>0.8133</code>).</p>
+
+<h2>6. Screenshots</h2>
+<figure>
+  <img src="screenshots/img.png" alt="Dataset loading, split summary, and Baseline NN output">
+  <figcaption>Figure 1: Dataset loading, stratified 70/15/15 split summary, and Baseline Neural Network training and evaluation.</figcaption>
+</figure>
+<figure>
+  <img src="screenshots/img_1.png" alt="GA search progress and winning network architecture">
+  <figcaption>Figure 2: Auxiliary GA hyperparameter search progress (61 unique evaluations, 9 cache hits) and the best network found.</figcaption>
+</figure>
+<figure>
+  <img src="screenshots/img_2.png" alt="Final Baseline vs GA-Tuned comparison, confusion matrix, and JSON reload check">
+  <figcaption>Figure 3: Baseline vs. GA-Tuned comparison on the unseen test set, Confusion Matrix, and JSON save/reload check.</figcaption>
+</figure>
+
+<div class="page-break"></div>
+<h2>Appendix A: Initial Design (Before Using AI)</h2>
+<p>Before writing any code or using AI tools, our team agreed on the overall design below so all four parts would fit together cleanly.</p>
+
+<h3>Problem and Dataset</h3>
+<ul>
+  <li>Solve <strong>Fetal Health Classification</strong> using the CTG dataset (<code>fetal_health.csv</code>, 21 numeric features, 3 classes: Normal, Suspect, Pathological).</li>
+  <li>Clean the CSV by dropping missing rows and exact duplicates, then split the data into 70% train, 15% validation, and 15% test using a stratified split so minority classes stay balanced across splits.</li>
+  <li>Scale features with Z-score scaling fitted on the training set only to avoid data leakage.</li>
+</ul>
+
+<h3>Hybrid Technique and Integration Strategy</h3>
+<ul>
+  <li>Build a <strong>Neuro-Genetic</strong> system using an <strong>Auxiliary</strong> strategy: our GA toolbox from Assignment 1 searches for the best NN architecture and hyperparameters, then the best NN is evaluated on the unseen test set.</li>
+  <li>Use validation <strong>Macro-F1</strong> as the GA fitness function instead of plain accuracy because the dataset is imbalanced.</li>
+</ul>
+
+<h3>Neural Network Design</h3>
+<ul>
+  <li>Keep the NN modular and header-only in C++17 (<code>nn/</code>), with no external ML libraries:
+    <ul>
+      <li><code>Matrix</code>: row-major matrix storage, multiplication, transpose, bias addition, element-wise product, and <code>apply</code>.</li>
+      <li><code>IActivation</code>: interface with <code>Sigmoid</code>, <code>ReLU</code>, <code>Tanh</code>, <code>Linear</code>, and <code>Softmax</code>.</li>
+      <li><code>NetworkConfig</code>: single struct holding layer sizes, activations, weight init, loss, learning rate, epochs, batch size, and random seed, plus <code>validate()</code>.</li>
+      <li><code>DenseLayer</code>: weights <code>W</code>, biases <code>b</code>, He/Xavier/random init, <code>forward()</code> caching <code>X</code>, <code>z</code>, <code>a</code>, and <code>backward()</code> + <code>update()</code>.</li>
+      <li><code>ILoss</code>: <code>MSELoss</code> and <code>CrossEntropyLoss</code>.</li>
+      <li><code>NeuralNetwork</code>: builds layers from <code>NetworkConfig</code>, runs <code>forward()</code>, <code>backward()</code>, mini-batch <code>fit()</code>, <code>predict()</code>, <code>evaluate()</code>, and JSON <code>save()</code>/<code>load()</code> via <code>ModelIO</code>.</li>
+    </ul>
+  </li>
+</ul>
+
+<h3>GA Design</h3>
+<ul>
+  <li>Reuse <code>GeneticAlgorithm&lt;double&gt;</code> from <code>ga/</code> (Tournament Selection, Multi-Point Crossover, Uniform FP Mutation, Elitist Generational Replacement).</li>
+  <li>Encode every tunable NN setting into a normalized <code>[0, 1]</code> floating-point chromosome (<code>SearchSpace</code>): number of hidden layers, learning rate (log scale), batch size, epochs, weight init, and per-layer neuron count + activation.</li>
+  <li>Cache evaluated configs and stop early if a candidate's training diverges (<code>inf</code>/<code>NaN</code>).</li>
+</ul>
+
+<h3>Evaluation Plan</h3>
+<ul>
+  <li>Train a simple hand-picked baseline NN (<code>21 -&gt; 16 -&gt; 3</code>, sigmoid, <code>lr = 0.01</code>, 40 epochs).</li>
+  <li>Run the GA tuner on the training/validation split, then compare Baseline vs. GA-Tuned on the unseen test set using Accuracy, Macro-F1, Weighted-F1, Cross-Entropy Loss, and the Confusion Matrix.</li>
+  <li>Save the best model to JSON, load it back, and check that predictions and metrics match.</li>
+</ul>
+
+<div class="page-break"></div>
+<h2>Appendix B: AI Usage and Prompt Log</h2>
+<p>We used AI step by step, one small task at a time, rather than pasting the whole project specification at once. After each step we compiled, ran checks, and adjusted anything that did not fit our design.</p>
+<table class="prompt-table">
+  <thead>
+    <tr><th>Date</th><th>Member</th><th>Part / File</th><th>Prompt (as sent)</th><th>What we kept or changed</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>12/16/2026</td>
+      <td>Kerolos Nakhnokh</td>
+      <td><code>nn/Matrix.h</code></td>
+      <td><code>can u write a simple Matrix class in c++ with multiply, transpose, bias addition, and elementwise multiply?</code></td>
+      <td>Kept the row-major <code>vector&lt;double&gt;</code> layout and added shape checks on each operation.</td>
+    </tr>
+    <tr>
+      <td>12/16/2026</td>
+      <td>Kerolos Nakhnokh</td>
+      <td><code>nn/Activations.h</code></td>
+      <td><code>now add an IActivation interface with relu, sigmoid, tanh, linear, and softmax with forward and derivative</code></td>
+      <td>Kept the interface pattern and the row-max subtraction in softmax to stop <code>exp()</code> overflow.</td>
+    </tr>
+    <tr>
+      <td>12/16/2026</td>
+      <td>Kerolos Nakhnokh</td>
+      <td><code>nn/NetworkConfig.h</code></td>
+      <td><code>make a NetworkConfig struct to hold layer sizes, activations, loss, lr, epochs, batch size, and a validate function</code></td>
+      <td>Kept all fields in one struct and added a check so softmax is only allowed on the output layer.</td>
+    </tr>
+    <tr>
+      <td>12/16/2026</td>
+      <td>Kerolos Nakhnokh</td>
+      <td><code>nn/DenseLayer.h</code>, <code>nn/NeuralNetwork.h</code></td>
+      <td><code>build DenseLayer with he/xavier weight init and forward pass, and connect the layers in NeuralNetwork</code></td>
+      <td>Kept <code>X</code>, <code>z</code>, and <code>a</code> cached inside each layer so backprop can use them later.</td>
+    </tr>
+    <tr>
+      <td>12/17/2026</td>
+      <td>Hossam Zeid</td>
+      <td><code>nn/Loss.h</code></td>
+      <td><code>can u add MSE and cross entropy loss classes with compute and gradient methods?</code></td>
+      <td>Kept <code>ILoss</code>, <code>MSELoss</code>, and <code>CrossEntropyLoss</code> with probability clipping to avoid <code>log(0)</code>.</td>
+    </tr>
+    <tr>
+      <td>12/17/2026</td>
+      <td>Hossam Zeid</td>
+      <td><code>nn/DenseLayer.h</code>, <code>nn/NeuralNetwork.h</code></td>
+      <td><code>implement backward() for DenseLayer and NeuralNetwork using the saved forward values</code></td>
+      <td>Used the simplified <code>(p - y) / m</code> gradient for softmax + cross-entropy and checked gradients with finite differences.</td>
+    </tr>
+    <tr>
+      <td>12/17/2026</td>
+      <td>Hossam Zeid</td>
+      <td><code>nn/NeuralNetwork.h</code></td>
+      <td><code>now add mini-batch fit() to train the network and stop early if the loss becomes nan or inf</code></td>
+      <td>Kept epoch shuffling and added a <code>diverged</code> flag so bad GA configs stop safely without crashing.</td>
+    </tr>
+    <tr>
+      <td>12/18/2026</td>
+      <td>Yousef Osama</td>
+      <td><code>data/Dataset.h</code></td>
+      <td><code>write a csv loader in Dataset.h that drops missing and duplicate rows and one-hot encodes the class labels</code></td>
+      <td>Kept CSV quote/BOM handling, duplicate removal, and numeric label sorting for <code>1.0</code>, <code>2.0</code>, <code>3.0</code>.</td>
+    </tr>
+    <tr>
+      <td>12/18/2026</td>
+      <td>Yousef Osama</td>
+      <td><code>data/Dataset.h</code></td>
+      <td><code>add stratified train/val/test split and z-score scaling fitted on train only so there is no data leakage</code></td>
+      <td>Kept 70/15/15 stratified splitting and handled constant features so scaling never divides by zero.</td>
+    </tr>
+    <tr>
+      <td>12/18/2026</td>
+      <td>Yousef Osama</td>
+      <td><code>data/Metrics.h</code>, <code>nn/NeuralNetwork.h</code></td>
+      <td><code>add accuracy, macro f1, confusion matrix, and mse in Metrics.h and connect predict() and evaluate() in NeuralNetwork</code></td>
+      <td>Kept <code>evaluate()</code> returning a <code>map&lt;string, double&gt;</code> so the GA tuner can read <code>"macro_f1"</code> directly.</td>
+    </tr>
+    <tr>
+      <td>12/18/2026</td>
+      <td>Yousef Osama</td>
+      <td><code>nn/ModelIO.h</code>, <code>nn/NeuralNetwork.h</code></td>
+      <td><code>write a simple json save and load in ModelIO.h without external libraries so we can save and reload trained models</code></td>
+      <td>Kept 17-digit precision so reloaded weights give the exact same predictions and test score.</td>
+    </tr>
+    <tr>
+      <td>12/18/2026</td>
+      <td>Yousef Tamer</td>
+      <td><code>hybrid/SearchSpace.h</code></td>
+      <td><code>create a SearchSpace struct that maps a [0, 1] double chromosome to NetworkConfig with log scale for learning rate</code></td>
+      <td>Kept normalized <code>[0, 1]</code> genes so Assignment 1's <code>MultiPointCrossover</code> and <code>UniformFPMutation</code> work directly.</td>
+    </tr>
+    <tr>
+      <td>12/18/2026</td>
+      <td>Yousef Tamer</td>
+      <td><code>hybrid/NeuroGeneticTuner.h</code></td>
+      <td><code>wrap our assignment 1 GeneticAlgorithm to tune the nn using SearchSpace and cache fitness so we dont retrain the same config</code></td>
+      <td>Added a feasibility guard and divergence check so invalid or diverged networks get a worst-case score.</td>
+    </tr>
+    <tr>
+      <td>12/18/2026</td>
+      <td>Yousef Tamer</td>
+      <td><code>main/hybrid_main.cpp</code></td>
+      <td><code>wire everything in hybrid_main.cpp to load fetal_health.csv, train a baseline nn, run the ga tuner on val macro f1, compare on test, and save the best model</code></td>
+      <td>Adjusted GA population and generations for reasonable runtime and saved the model JSON to the project root.</td>
+    </tr>
+  </tbody>
+</table>
+
+</body>
+</html>

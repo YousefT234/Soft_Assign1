@@ -149,6 +149,61 @@ int main() {
     NeuralNetwork reg_net(reg_res.best_config);
     CHECK(reg_net.forward(Matrix(2, 5, 1.0)).cols == 1);
 
+    cout << "7. Real NN integration via make_nn_evaluator() + divergence guard\n";
+    // Tiny 2-class linearly separable dataset: class 0 if x0 + x1 < 0, class 1 otherwise
+    Matrix X_tr(vector<vector<double>>{
+        {-2.0, -1.0}, {-1.5, -2.0}, {-1.0, -1.5}, {-2.5, -0.5},
+        { 2.0,  1.0}, { 1.5,  2.0}, { 1.0,  1.5}, { 2.5,  0.5}
+    });
+    Matrix y_tr(vector<vector<double>>{
+        {1, 0}, {1, 0}, {1, 0}, {1, 0},
+        {0, 1}, {0, 1}, {0, 1}, {0, 1}
+    });
+    Matrix X_va(vector<vector<double>>{{-1.2, -1.0}, {1.2, 1.0}, {-0.8, -1.4}, {0.9, 1.3}});
+    Matrix y_va(vector<vector<double>>{{1, 0}, {0, 1}, {1, 0}, {0, 1}});
+
+    SearchSpace tiny_space;
+    tiny_space.input_size = 2;
+    tiny_space.output_size = 2;
+    tiny_space.output_activation = "softmax";
+    tiny_space.loss = "cross_entropy";
+    tiny_space.min_hidden_layers = 1;
+    tiny_space.max_hidden_layers = 2;
+    tiny_space.min_neurons = 4;
+    tiny_space.max_neurons = 12;
+    tiny_space.min_lr = 0.01;
+    tiny_space.max_lr = 0.2;
+    tiny_space.batch_sizes = {4, 8};
+    tiny_space.min_epochs = 20;
+    tiny_space.max_epochs = 40;
+
+    GAParameters tiny_gp;
+    tiny_gp.pop_size = 6;
+    tiny_gp.max_generations = 3;
+    tiny_gp.elitism_count = 1;
+    tiny_gp.opt_type = OptimizationType::MAXIMIZE;
+
+    auto real_eval = NeuroGeneticTuner::make_nn_evaluator(X_tr, y_tr, X_va, y_va, "macro_f1", tiny_gp.opt_type);
+    NeuroGeneticTuner real_tuner(tiny_space, tiny_gp, real_eval);
+    TuneResult real_res = real_tuner.run(false);
+    CHECK(real_res.feasible);
+    CHECK(real_res.best_score >= 0.99);
+
+    // Divergence guard check: linear + MSE with high lr diverges and must return 1e9 (MINIMIZE) instead of NaN
+    Matrix X_div(vector<vector<double>>{{1.0, 2.0}, {2.0, 3.0}, {3.0, 4.0}, {4.0, 5.0}});
+    Matrix y_div(vector<vector<double>>{{3.0}, {5.0}, {7.0}, {9.0}});
+    NetworkConfig div_cfg;
+    div_cfg.layer_sizes = {2, 6, 1};
+    div_cfg.activations = {"relu", "linear"};
+    div_cfg.loss = "mse";
+    div_cfg.learning_rate = 100.0;
+    div_cfg.batch_size = 4;
+    div_cfg.epochs = 50;
+    auto div_eval = NeuroGeneticTuner::make_nn_evaluator(
+        X_div, y_div, X_div, y_div, "mse", OptimizationType::MINIMIZE);
+    double div_score = div_eval(div_cfg);
+    CHECK(isfinite(div_score) && div_score >= 1e8);
+
     cout << "\n" << (failures == 0 ? "All Member 4 checks passed." : to_string(failures) + " check(s) FAILED") << "\n";
     return failures == 0 ? 0 : 1;
 }

@@ -3,27 +3,16 @@
 #include "NetworkConfig.h"
 using namespace std;
 
-// Defines the hyperparameter & architecture search space for the GA.  (Owner: Member 4)
-// Chromosome layout: vector<double> with every gene normalized to [0.0, 1.0].
-//   gene[0]           : number of hidden layers  (min_hidden_layers .. max_hidden_layers)
-//   gene[1]           : learning rate            (log-uniform between min_lr and max_lr)
-//   gene[2]           : batch size               (choice from batch_sizes)
-//   gene[3]           : epochs                   (min_epochs .. max_epochs)
-//   gene[4]           : weight init              (choice from weight_inits)
-//   gene[5 + 2*h]     : neurons in hidden layer h (min_neurons .. max_neurons)
-//   gene[5 + 2*h + 1] : activation of hidden layer h (choice from hidden_activations)
-//
-// Keeping every gene in [0.0, 1.0] lets us reuse MultiPointCrossover<double> and
-// UniformFPMutation<double>(0.0, 1.0) directly from Assignment 1's GA toolbox.
+// Chromosome layout (genes in [0, 1]):
+//   [0] n_hidden, [1] lr (log10), [2] batch_size, [3] epochs, [4] weight_init,
+//   [5 + 2*h] neurons_h, [5 + 2*h + 1] activation_h
 struct SearchSpace {
-    // Fixed problem settings (set once the dataset is chosen)
     int input_size = 4;
     int output_size = 3;
-    string output_activation = "softmax";  // softmax | sigmoid | linear
-    string loss = "cross_entropy";         // cross_entropy | mse
+    string output_activation = "softmax";
+    string loss = "cross_entropy";
     unsigned seed = 42;
 
-    // Tunable architecture & hyperparameter bounds
     int min_hidden_layers = 1;
     int max_hidden_layers = 3;
     int min_neurons = 4;
@@ -106,7 +95,6 @@ struct SearchSpace {
         return cfg;
     }
 
-    // Encodes an existing NetworkConfig back into normalized [0, 1] genes (useful for seeding/tests)
     vector<double> encode(const NetworkConfig& cfg) const {
         vector<double> genes(chromosome_length(), 0.5);
         int n_hidden = max(min_hidden_layers, min(max_hidden_layers, (int)cfg.layer_sizes.size() - 2));

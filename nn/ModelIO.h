@@ -4,10 +4,6 @@
 #include "DenseLayer.h"
 using namespace std;
 
-// JSON serialization and deserialization for trained neural networks.  (Owner: Member 3)
-// Pure C++17 (no external JSON library). Uses 17 significant digits (max_digits10)
-// so double weights and biases round-trip without precision loss.
-
 namespace model_io_detail {
 
 struct JsonValue {
@@ -284,7 +280,7 @@ inline Matrix read_matrix(const JsonValue& j, int expected_rows, int expected_co
     return m;
 }
 
-}  // namespace model_io_detail
+}
 
 class ModelIO {
 public:

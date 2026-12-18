@@ -3,12 +3,11 @@
 #include "Matrix.h"
 using namespace std;
 
-// Loss functions (Member 2). Both are averaged over the batch.
 class ILoss {
 public:
     virtual ~ILoss() = default;
     virtual double compute(const Matrix& y_pred, const Matrix& y_true) const = 0;
-    virtual Matrix gradient(const Matrix& y_pred, const Matrix& y_true) const = 0;  // dL/dy_pred
+    virtual Matrix gradient(const Matrix& y_pred, const Matrix& y_true) const = 0;
     virtual string name() const = 0;
 };
 
@@ -17,7 +16,6 @@ inline void check_same_shape(const Matrix& p, const Matrix& y, const string& who
         throw invalid_argument(who + ": y_pred " + p.shape() + " and y_true " + y.shape() + " differ");
 }
 
-// L = mean (p - y)^2
 class MSELoss : public ILoss {
 public:
     double compute(const Matrix& p, const Matrix& y) const override {
@@ -35,11 +33,9 @@ public:
     string name() const override { return "mse"; }
 };
 
-// Categorical (softmax): L = -1/m sum y log p
-// Binary (sigmoid):      L = -1/m sum [y log p + (1-y) log(1-p)]
 class CrossEntropyLoss : public ILoss {
     bool binary;
-    static double clip(double p) { return min(1.0 - 1e-12, max(1e-12, p)); }  // avoid log(0)
+    static double clip(double p) { return min(1.0 - 1e-12, max(1e-12, p)); }
 public:
     explicit CrossEntropyLoss(bool binary = false) : binary(binary) {}
 

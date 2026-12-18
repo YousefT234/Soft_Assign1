@@ -3,27 +3,18 @@
 #include "Activations.h"
 using namespace std;
 
-// All hyperparameters of a network in ONE struct.  (Owner: Member 1)
-// Like GAParameters in the GA toolbox. Used by:
-//   Member 1 - NeuralNetwork is built from it
-//   Member 2 - fit() reads learning_rate / epochs / batch_size / loss
-//   Member 3 - save() writes it next to the weights, load() reads it back
-//   Member 4 - the GA decodes a chromosome into a NetworkConfig
 struct NetworkConfig {
-    // Architecture
-    vector<int> layer_sizes = {4, 8, 3};          // input, hidden..., output
-    vector<string> activations = {"relu", "softmax"};  // one per layer AFTER the input
-    string weight_init = "auto";                  // auto | he | xavier | random
+    vector<int> layer_sizes = {4, 8, 3};
+    vector<string> activations = {"relu", "softmax"};
+    string weight_init = "auto";
 
-    // Training hyperparameters
-    string loss = "cross_entropy";                // mse | cross_entropy
+    string loss = "cross_entropy";
     double learning_rate = 0.01;
     int epochs = 100;
     int batch_size = 32;
 
-    unsigned seed = 42;  // same seed -> same initial weights -> repeatable runs
+    unsigned seed = 42;
 
-    // Throws invalid_argument with a clear message if something is wrong
     void validate() const {
         if (layer_sizes.size() < 2) throw invalid_argument("Need at least an input and an output layer");
         for (int n : layer_sizes)
@@ -33,7 +24,7 @@ struct NetworkConfig {
                                    " activations expected (one per layer after the input), got " +
                                    to_string(activations.size()));
         for (size_t i = 0; i < activations.size(); i++) {
-            make_activation(activations[i]);  // throws if the name is unknown
+            make_activation(activations[i]);
             if (activations[i] == "softmax" && i + 1 != activations.size())
                 throw invalid_argument("softmax is only allowed in the output layer");
         }

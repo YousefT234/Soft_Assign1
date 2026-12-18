@@ -8,10 +8,6 @@
 #include "Loss.h"
 using namespace std;
 
-// The network.  (Members 1 + 2, with methods for Member 3)
-//   Member 1: build the architecture from a config, forward pass
-//   Member 2: backward(), fit()
-//   Member 3: predict(), evaluate(), save(), load()
 class NeuralNetwork {
 public:
     NetworkConfig config;
@@ -21,13 +17,10 @@ public:
         config.validate();
         mt19937 rng(config.seed);
         const auto& s = config.layer_sizes;
-        // layer i connects s[i] -> s[i+1]
         for (size_t i = 0; i + 1 < s.size(); i++)
             layers.emplace_back(s[i], s[i + 1], config.activations[i], config.weight_init, rng);
     }
 
-    // ---------- Member 1: forward propagation ----------
-    // Pass X through every layer in order; return the last layer's output
     Matrix forward(const Matrix& X) {
         Matrix out = X;
         for (auto& layer : layers) out = layer.forward(out);
@@ -49,10 +42,9 @@ public:
         cout << config.to_string_summary() << "\n";
     }
 
-    // ---------- Member 2 ----------
-    vector<double> loss_history;  // one value per epoch
-    bool diverged = false;        // set when the loss becomes inf/nan (lr too high)
-    int print_every = 0;          // 0 = silent
+    vector<double> loss_history;
+    bool diverged = false;
+    int print_every = 0;
 
     string output_activation() const { return layers.back().activation->name(); }
 
@@ -68,7 +60,6 @@ public:
         return make_loss(config.loss, output_activation())->compute(forward(X), y);
     }
 
-    // Call after forward() on the same batch. Fills dW, db in every layer.
     void backward(const Matrix& y_true) {
         DenseLayer& out = layers.back();
         if (y_true.rows != out.a.rows || y_true.cols != out.a.cols)
@@ -77,7 +68,6 @@ public:
 
         Matrix grad;
         if (config.loss == "cross_entropy") {
-            // softmax/sigmoid + cross-entropy simplifies to dZ = (p - y) / m
             Matrix dZ = out.a;
             for (size_t k = 0; k < dZ.data.size(); k++) dZ.data[k] = (dZ.data[k] - y_true.data[k]) / out.a.rows;
             grad = out.backward_from_dz(dZ);
@@ -87,7 +77,6 @@ public:
         for (int i = (int)layers.size() - 2; i >= 0; i--) grad = layers[i].backward(grad);
     }
 
-    // Mini-batch gradient descent. Returns the training loss of each epoch.
     vector<double> fit(const Matrix& X_train, const Matrix& y_train) {
         if (X_train.rows == 0 || X_train.rows != y_train.rows)
             throw invalid_argument("fit: X_train has " + to_string(X_train.rows) + " rows, y_train has " +
@@ -121,7 +110,7 @@ public:
             }
             loss_history.push_back(total / m);
 
-            if (!isfinite(loss_history.back())) {  // don't throw: the GA keeps going with other configs
+            if (!isfinite(loss_history.back())) {
                 diverged = true;
                 break;
             }
@@ -138,7 +127,6 @@ public:
         return out;
     }
 
-    // ---------- Member 3 ----------
     Matrix predict(const Matrix& X) {
         if (X.rows == 0)
             throw invalid_argument("NeuralNetwork::predict: X must have at least 1 sample");

@@ -29,8 +29,9 @@ add_executable(cvrp assignment1/main.cpp)
 target_link_libraries(cvrp PRIVATE ga)
 
 # Project: hybrid neuro-genetic system
-add_executable(hybrid apps/hybrid_main.cpp)
+add_executable(hybrid main/hybrid_main.cpp)
 target_link_libraries(hybrid PRIVATE nn ga hybrid_lib)
+target_compile_definitions(hybrid PRIVATE PROJECT_ROOT_DIR="${CMAKE_SOURCE_DIR}")
 
 # Tests: one target per member -------------------------------------------
 add_executable(test_member1 tests/test_member1.cpp)

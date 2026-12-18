@@ -3,14 +3,8 @@
 #include "Matrix.h"
 using namespace std;
 
-// Evaluation metrics for classification and regression.  (Owner: Member 3)
-// Returns consistent metric keys ("accuracy", "macro_f1", "mse", "rmse", ...)
-// used directly by NeuralNetwork::evaluate() and NeuroGeneticTuner::make_nn_evaluator().
 class Metrics {
 public:
-    // Convert network outputs to 0-based class indices:
-    //   - cols >= 2: argmax over each row (one-hot / softmax probabilities)
-    //   - cols == 1: binary threshold at 0.5 (sigmoid single output)
     static vector<int> to_class_indices(const Matrix& M) {
         if (M.rows == 0 || M.cols == 0)
             throw invalid_argument("Metrics::to_class_indices: matrix must be non-empty");

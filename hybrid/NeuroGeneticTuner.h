@@ -9,7 +9,6 @@
 #include "SearchSpace.h"
 using namespace std;
 
-// Result returned after running the Neuro-Genetic hyperparameter search.  (Owner: Member 4)
 struct TuneResult {
     NetworkConfig best_config;
     double best_score = 0.0;
@@ -20,11 +19,6 @@ struct TuneResult {
     double elapsed_seconds = 0.0;
 };
 
-// Auxiliary Neuro-Genetic tuner built directly on Assignment 1's GeneticAlgorithm<double>.
-// Given a SearchSpace, GAParameters, and any ConfigEvaluator callback:
-//   - encodes/decodes chromosomes <-> NetworkConfig via SearchSpace
-//   - caches evaluated configs so identical decoded networks are not re-trained
-//   - supports both MAXIMIZE (e.g. validation accuracy/F1) and MINIMIZE (e.g. validation MSE/loss)
 class NeuroGeneticTuner {
 public:
     using ConfigEvaluator = function<double(const NetworkConfig&)>;
@@ -56,14 +50,12 @@ public:
         space.validate_space();
         params.chromosome_length = space.chromosome_length();
 
-        // Sensible defaults using Assignment 1's GA toolbox operators
         selection_op = make_shared<TournamentSelection<double>>(3);
         crossover_op = make_shared<MultiPointCrossover<double>>(2);
         mutation_op = make_shared<UniformFPMutation<double>>(0.0, 1.0);
         replacement_op = make_shared<ElitistGenerationalReplacement<double>>(params.elitism_count);
     }
 
-    // Optional operator overrides (Strategy Pattern from the GA toolbox)
     void set_selection(shared_ptr<ISelection<double>> op) { selection_op = move(op); }
     void set_crossover(shared_ptr<ICrossover<double>> op) { crossover_op = move(op); }
     void set_mutation(shared_ptr<IMutation<double>> op) { mutation_op = move(op); }
@@ -80,8 +72,6 @@ public:
             return space.is_feasible(genes);
         };
 
-        // GeneticAlgorithm::evaluate() calls fitness_fn even when infeasible,
-        // so we guard invalid chromosomes here before invoking the evaluator.
         auto fitness_fn = [&](const vector<double>& genes) {
             if (!space.is_feasible(genes)) return bad_score;
             NetworkConfig cfg = space.decode(genes);
@@ -97,7 +87,7 @@ public:
             return score;
         };
 
-        auto init_fn = [&](int /*length*/, mt19937& rng) {
+        auto init_fn = [&](int, mt19937& rng) {
             return space.random_chromosome(rng);
         };
 
@@ -125,20 +115,22 @@ public:
         return res;
     }
 
-    // Ready-to-use evaluator for final integration once Members 2 (fit) and 3 (evaluate) finish.
-    // metric_name must match a key returned by NeuralNetwork::evaluate() (e.g. "accuracy", "mse").
     static ConfigEvaluator make_nn_evaluator(const Matrix& X_train,
                                              const Matrix& y_train,
                                              const Matrix& X_val,
                                              const Matrix& y_val,
-                                             const string& metric_name) {
-        return [&X_train, &y_train, &X_val, &y_val, metric_name](const NetworkConfig& cfg) {
+                                             const string& metric_name,
+                                             OptimizationType opt_type = OptimizationType::MAXIMIZE) {
+        const double bad_score = (opt_type == OptimizationType::MINIMIZE) ? 1e9 : -1e9;
+        return [&X_train, &y_train, &X_val, &y_val, metric_name, bad_score](const NetworkConfig& cfg) {
             NeuralNetwork net(cfg);
             net.fit(X_train, y_train);
+            if (net.diverged) return bad_score;
             auto metrics = net.evaluate(X_val, y_val);
             auto it = metrics.find(metric_name);
             if (it == metrics.end())
                 throw invalid_argument("Metric '" + metric_name + "' not found in NeuralNetwork::evaluate()");
+            if (!isfinite(it->second)) return bad_score;
             return it->second;
         };
     }

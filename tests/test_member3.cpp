@@ -102,8 +102,8 @@ int main() {
     auto cls_sum = Metrics::classification_summary(cm);
     CHECK(cls_sum.macro_f1 > 0.70 && cls_sum.macro_f1 < 0.90);
 
-    Matrix ry_true({{2.0}, {4.0}, {6.0}});
-    Matrix ry_pred({{2.0}, {5.0}, {5.0}});
+    Matrix ry_true(vector<vector<double>>{{2.0}, {4.0}, {6.0}});
+    Matrix ry_pred(vector<vector<double>>{{2.0}, {5.0}, {5.0}});
     CHECK(near(Metrics::mse(ry_true, ry_pred), 2.0 / 3.0));
     CHECK(near(Metrics::rmse(ry_true, ry_pred), sqrt(2.0 / 3.0)));
     CHECK(near(Metrics::mae(ry_true, ry_pred), 2.0 / 3.0));

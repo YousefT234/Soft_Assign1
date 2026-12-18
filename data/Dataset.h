@@ -3,22 +3,17 @@
 #include "Matrix.h"
 using namespace std;
 
-// Dataset loading, cleaning, scaling, and stratified splitting.  (Owner: Member 3)
-// Designed for tabular CSV datasets (e.g., Fetal Health CTG: 2126 rows, 21 features, 3 classes).
-
 enum class ScalingMethod {
     NONE,
-    ZSCORE,  // (x - mean) / std  computed strictly on X_train
-    MINMAX   // (x - min) / (max - min) computed strictly on X_train
+    ZSCORE,
+    MINMAX
 };
 
-// Fits feature scaling statistics on training data only to prevent data leakage,
-// then applies the exact same transformation to train, validation, and test splits.
 class TabularScaler {
 public:
     ScalingMethod method = ScalingMethod::ZSCORE;
-    vector<double> center;  // mean (ZSCORE) or min (MINMAX)
-    vector<double> scale;   // std (ZSCORE) or range (MINMAX)
+    vector<double> center;
+    vector<double> scale;
     bool fitted = false;
 
     TabularScaler() = default;
@@ -50,9 +45,9 @@ public:
                     var += diff * diff;
                 }
                 double s = sqrt(var / n);
-                scale[j] = (s > 1e-12) ? s : 1.0;  // avoid division by zero on constant features
+                scale[j] = (s > 1e-12) ? s : 1.0;
             }
-        } else {  // MINMAX
+        } else {
             for (int j = 0; j < d; ++j) {
                 double mn = X_train(0, j);
                 double mx = X_train(0, j);
@@ -152,8 +147,8 @@ public:
     string target_name = "target";
     Matrix X;
     Matrix y;
-    vector<int> labels;          // 0-based class index per row (classification only)
-    vector<string> class_names;  // ordered unique target labels (classification only)
+    vector<int> labels;
+    vector<string> class_names;
     bool is_classification = true;
     DatasetStats stats;
 
@@ -190,7 +185,6 @@ public:
 
         while (getline(in, line)) {
             if (first_line) {
-                // Strip UTF-8 BOM if present
                 if (line.size() >= 3 &&
                     (unsigned char)line[0] == 0xEF &&
                     (unsigned char)line[1] == 0xBB &&
@@ -345,7 +339,6 @@ public:
                 int n_val = (val_ratio > 0.0) ? (int)round(k * val_ratio) : 0;
                 int n_test = (int)round(k * test_ratio);
 
-                // Keep at least 1 sample in train for each class present
                 while (n_val + n_test >= k) {
                     if (n_val >= n_test && n_val > 0) n_val--;
                     else if (n_test > 0) n_test--;
@@ -490,8 +483,6 @@ private:
     }
 
     static void encode_classification_targets(Dataset& ds, const vector<string>& raw_targets) {
-        // Group distinct numeric labels by numeric value if all targets parse as numbers
-        // (so "1.0" < "2.0" < "3.0", and "1" matches "1.0"); otherwise sort strings lexicographically.
         bool all_numeric = true;
         vector<double> num_vals(raw_targets.size());
         for (size_t i = 0; i < raw_targets.size(); ++i) {

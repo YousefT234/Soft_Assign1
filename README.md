@@ -1,51 +1,27 @@
-# Soft Computing – GA toolbox and hybrid neuro-genetic project
+# Soft Computing (CS464) – Hybrid Neuro-Genetic System
 
-Cairo University, FCAI – Soft Computing course. C++17, CMake, no external libraries.
+Cairo University, FCAI – Soft Computing Course (Fall 2026). C++17, CMake, no external libraries.
 
 ## Layout
 
-| Folder | What it holds | Owner |
-| --- | --- | --- |
-| `ga/` | GA toolbox (Assignment 1, Part 1): selection, crossover, mutation, replacement, `GeneticAlgorithm<T>` | Assignment 1 |
-| `assignment1/` | CVRP solver (Assignment 1, Part 2), kept as submitted | Assignment 1 |
-| `nn/` | Neural network from scratch (Project, Part 1) | Members 1, 2, 3 |
-| `data/` | Dataset loading, normalisation, split, metrics; `data/datasets/` holds the CSV files | Member 3 |
-| `hybrid/` | GA + NN integration: chromosome ↔ `NetworkConfig`, fitness function | Member 4 |
-| `apps/` | `hybrid_main.cpp`: entry point of the project | All |
-| `tests/` | One test file per member | Each member |
-| `docs/` | Per-member notes for the discussion | Each member |
-| `report/` | Initial design (before AI), AI prompt log, screenshots | All |
-
-The submitted Assignment 1 version is tagged `assignment1-final`.
+| Folder / File | What it holds |
+| --- | --- |
+| `ga/` | Reusable GA toolbox (from Assignment 1): selection, crossover, mutation, replacement, `GeneticAlgorithm<T>` |
+| `nn/` | Neural network from scratch: `Matrix`, `Activations`, `NetworkConfig`, `DenseLayer`, `Loss`, `NeuralNetwork`, `ModelIO` |
+| `data/` | Dataset loading, deduplication, stratified split, Z-score/Min-Max scaling, evaluation metrics; `data/datasets/fetal_health.csv` |
+| `hybrid/` | Auxiliary Neuro-Genetic integration: `SearchSpace` (chromosome ↔ `NetworkConfig`) and `NeuroGeneticTuner` |
+| `main/` | `hybrid_main.cpp`: entry point running the Baseline NN vs. GA-Tuned NN experiment on Fetal Health CTG data |
+| `best_fetal_health_model.json` | Saved best GA-tuned model (17-digit JSON weights + config) |
+| `Project_Report.pdf` | Project report, experiments, screenshots, initial design, and AI prompt log |
 
 ## Build and run
 
-Open the folder in CLion and pick a target, or from a terminal:
+Open the folder in CLion and run the `hybrid` target, or from a terminal:
 
-```
+```bash
 cmake -S . -B build
 cmake --build build
-./build/test_member1
-./build/test_member2
-./build/hybrid
-./build/cvrp
+cd build && ./hybrid
 ```
 
-| Target | Source |
-| --- | --- |
-| `hybrid` | `apps/hybrid_main.cpp` |
-| `cvrp` | `assignment1/main.cpp` |
-| `test_member1` | `tests/test_member1.cpp` |
-| `test_member2` | `tests/test_member2.cpp` |
-
-Headers are included by name only (`#include "NeuralNetwork.h"`, `#include "GeneticAlgorithm.h"`); CMake adds `nn/` and `ga/` to the include path.
-
-## Adding your part
-
-1. Put new headers in your folder (`nn/`, `data/` or `hybrid/`).
-2. Add `tests/test_memberN.cpp` and a matching target in `CMakeLists.txt`:
-   ```
-   add_executable(test_memberN tests/test_memberN.cpp)
-   target_link_libraries(test_memberN PRIVATE nn ga)
-   ```
-3. Log every AI prompt you use in `report/prompts.md`.
+Headers are included by name only (`#include "NeuralNetwork.h"`, `#include "GeneticAlgorithm.h"`, `#include "Dataset.h"`, `#include "NeuroGeneticTuner.h"`); CMake adds `nn/`, `ga/`, `data/`, and `hybrid/` to the include path.
