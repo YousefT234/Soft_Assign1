@@ -26,6 +26,7 @@ Open the folder in CLion and pick a target, or from a terminal:
 cmake -S . -B build
 cmake --build build
 ./build/test_member1
+./build/test_member2
 ./build/hybrid
 ./build/cvrp
 ```
@@ -35,6 +36,7 @@ cmake --build build
 | `hybrid` | `apps/hybrid_main.cpp` |
 | `cvrp` | `assignment1/main.cpp` |
 | `test_member1` | `tests/test_member1.cpp` |
+| `test_member2` | `tests/test_member2.cpp` |
 
 Headers are included by name only (`#include "NeuralNetwork.h"`, `#include "GeneticAlgorithm.h"`); CMake adds `nn/` and `ga/` to the include path.
 

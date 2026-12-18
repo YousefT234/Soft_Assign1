@@ -36,6 +36,9 @@ target_link_libraries(hybrid PRIVATE nn ga hybrid_lib)
 add_executable(test_member1 tests/test_member1.cpp)
 target_link_libraries(test_member1 PRIVATE nn)
 
+add_executable(test_member2 tests/test_member2.cpp)
+target_link_libraries(test_member2 PRIVATE nn)
+
 add_executable(test_member3 tests/test_member3.cpp)
 target_link_libraries(test_member3 PRIVATE nn data)
 

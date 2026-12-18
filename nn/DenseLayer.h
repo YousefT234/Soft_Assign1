@@ -50,11 +50,26 @@ public:
         return a;
     }
 
-    // Member 2: given dA = dLoss/d(output of this layer), compute dW, db
-    // and return dLoss/d(input) for the previous layer.
+    // ---------- Member 2 ----------
+    // dZ = dA (.) f'(z)
     Matrix backward(const Matrix& dA) {
-        (void)dA;
-        throw logic_error("DenseLayer::backward is Member 2's part");
+        if (dA.rows != a.rows || dA.cols != n_out)
+            throw invalid_argument("backward: dA is " + dA.shape() + ", expected " + a.shape());
+        return backward_from_dz(dA.hadamard(activation->derivative(z)));
+    }
+
+    // dW = X^T * dZ, db = column sums of dZ, returns dX = dZ * W^T for the previous layer
+    Matrix backward_from_dz(const Matrix& dZ) {
+        dW = X.transpose() * dZ;
+        db = Matrix(1, n_out, 0.0);
+        for (int i = 0; i < dZ.rows; i++)
+            for (int j = 0; j < n_out; j++) db(0, j) += dZ(i, j);
+        return dZ * W.transpose();
+    }
+
+    void update(double lr) {
+        for (size_t k = 0; k < W.data.size(); k++) W.data[k] -= lr * dW.data[k];
+        for (size_t k = 0; k < b.data.size(); k++) b.data[k] -= lr * db.data[k];
     }
 
     int n_params() const { return n_in * n_out + n_out; }
